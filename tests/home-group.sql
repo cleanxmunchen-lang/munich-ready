@@ -1,4 +1,4 @@
--- Run only against an isolated, empty test database after 002_home_group.sql.
+-- Run only against an isolated, empty test database after migrations 002 and 003, with safeupdate enabled where available.
 begin;
 do $$
 declare
@@ -26,6 +26,10 @@ declare
   pool jsonb := (select jsonb_agg(i) from generate_series(1,50) i);
   hash text := repeat('a',64);
 begin
+  assert (select count(*) from public.home_group_state where id = true) = 1;
+  assert public.home_group_admin('{"type":"qr"}')->'screen' = '{"mode":"qr"}'::jsonb;
+  assert public.home_group_display(null) = '{"mode":"qr"}'::jsonb;
+  assert public.home_group_admin('{"type":"welcome"}')->'screen' = '{"mode":"welcome"}'::jsonb;
   assert public.home_group_submit(request_id, 'Вопрос');
   assert public.home_group_submit(request_id, 'Вопрос');
   assert (select count(*) from public.home_group_questions) = 1;
@@ -50,7 +54,7 @@ begin
   perform public.home_group_admin('{"type":"revoke"}');
   assert public.home_group_display(hash) is null;
   perform public.home_group_admin(jsonb_build_object('type','issue','hash',hash));
-  update public.home_group_display_sessions set expires_at = now() - interval '1 minute';
+  update public.home_group_display_sessions set expires_at = now() - interval '1 minute' where id = true;
   assert public.home_group_display(hash) is null;
   for i in 1..120 loop
     assert public.home_group_submit(gen_random_uuid(), 'Вопрос');
