@@ -30,7 +30,15 @@ export function Display({ url, tv }: { url: string; tv: boolean }) {
           signal: AbortSignal.timeout(6000),
         });
         if (closed) return;
-        if ([401, 404].includes(response.status)) {
+        if (response.status === 401 && !tv) {
+          // A fresh login in another tab can restore the same-origin cookie.
+          // Clear the previous slide immediately and reauthorize on every poll.
+          setScreen(undefined);
+          setMessage('Сеанс завершён. Войдите в панель управления в другой вкладке.');
+          timer = setTimeout(read, 5000);
+          return;
+        }
+        if (response.status === 401 || response.status === 404) {
           setScreen(undefined);
           setMessage('Доступ к экрану закрыт.');
           return;

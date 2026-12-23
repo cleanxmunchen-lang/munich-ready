@@ -79,6 +79,20 @@ test('category pool and publication default come from the server', async () => {
   assert.equal((await env.admin.POST(post({ type: 'discussion', id: 51 }))).status, 400);
 });
 
+test('admin display checks the session on every read and never falls back from an invalid TV credential', async () => {
+  const display = 'https://localhost/api/questions/display';
+  const env = routes({ admin: true, data: { mode: 'qr', inbox: ['Скрыто'] } });
+  const result = await env.display.GET(new Request(display));
+  assert.equal(result.status, 200);
+  assert.match(result.headers.get('Cache-Control'), /no-store/);
+  assert.deepEqual(await result.json(), { mode: 'qr' });
+  assert.deepEqual(env.calls, [{ name: 'home_group_display', args: { p_hash: null } }]);
+  const revoked = new Request(display, { headers: { authorization: 'Bearer invalid' } });
+  assert.equal((await env.display.GET(revoked)).status, 401);
+  assert.equal(env.calls.length, 1);
+  assert.equal((await routes().display.GET(new Request(display))).status, 401);
+});
+
 test('TV gets a projection of the published question and sends only a digest to storage', async () => {
   const env = routes({ admin: true, data: { screen: { mode: 'welcome' } } });
   const { link } = await (await env.admin.POST(post({ type: 'issue' }))).json();
